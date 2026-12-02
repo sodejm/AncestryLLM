@@ -2,6 +2,17 @@
 
 ## Authority, layout, and current state
 
+- This root `AGENTS.md` uses the open [AGENTS.md format](https://aaif.io/projects)
+  listed by the Agentic AI Foundation (AAIF) for coding-agent guidance. Keep this
+  file concrete, current, and scoped to repository practice; do not place
+  credentials, personal data, or unverified capability claims here.
+- When changing an agent component, adapter, or protocol integration, consult
+  [AAIF projects](https://aaif.io/projects) first. Identify any applicable
+  upstream specification (for example, MCP, A2A, Agent Skills, or Open
+  Responses), follow its compatibility requirements, and record the versioned
+  compatibility evidence in the change's tests or documentation. Do not claim
+  support for an AAIF project unless that evidence covers the implemented
+  integration.
 - `src/ancestryllm/` is the application package; `tests/` uses fictional data.
 - `docs/` contains supporting guidance for privacy, providers, GEDCOM, backups,
   security, CLI use, and the release process.
@@ -44,6 +55,31 @@
 - Never commit credentials, `.env`, real genealogy records, databases, backups, reports, logs, or prompt/response payloads.
 - Use the OS keyring for secrets; environment injection is for headless/CI use. Do not auto-load `.env`.
 - Cloud calls require explicit provider selection and user consent.
+
+## Tracking work and capability gaps
+
+- At task start, check the current checkout for a configured Squad team. When
+  present, use its documented entry point and routing automatically for work
+  within its scope and permissions. If the client cannot invoke Squad, report
+  the limitation and follow any documented fallback.
+- Commit each substantial, coherent increment after its relevant checks. At each
+  checkpoint, update the linked issue with the commit SHA, checks run and their
+  results, and remaining work. Apply the same practice to repository-local tickets.
+- Update affected docs and examples in the same commit as the feature change.
+  Limit capability claims to the versions, environments and behavior supported
+  by evidence. Identify planned work, simulated results and unverified behavior.
+- When evidence shows a promised capability is missing or a published claim is
+  inaccurate, correct the claim and search for an existing bug. Update the match
+  or file a bug in this repository when GitHub Issues is enabled. If Issues is
+  disabled or the project has no remote, create a tracked Markdown ticket in the
+  existing ticket directory, or `docs/issues/` if none exists. Record expected
+  and observed behavior, affected revision, sanitized evidence and a verifiable
+  closure condition. Use the project's private channel for sensitive evidence.
+- When you repeat a check with stable inputs and an objective result, look for
+  an existing command to reuse or extend. If none fits, add a small deterministic
+  helper in the repository, exercise its success and failure paths, and document
+  its invocation in the relevant skill or contributor guide. Use the helper on
+  subsequent runs and retain human judgment for interpretive or approval steps.
 
 ## Meaningful change standard
 
@@ -134,7 +170,7 @@ into behavior-changing work unless explicitly requested.
   from the Feature Release project's scope, priority, and dependency order, then add
   the issue to that iteration on the release calendar. If project access prevents the
   assignment, report the issue and intended iteration explicitly.
-- After submitting a pull request (PR), wait up to 5 minutes for checks to complete
+- After submitting a pull request (PR), wait at least 10 minutes for checks to complete
   and for any code review comments to appear. If review comments appear, resolve each
   one by either validating/fixing the issue or adding a clear justification.
 - Before completion, check behavior, tests, documentation, dead code, and relevant quality/security gates.
@@ -210,3 +246,12 @@ For an authorized request to work through a milestone or release, use the
 [usage guide](prompts/README.md) for scope, orchestration, model routing, and safe
 storage. The main goal agent owns integration and verified delivery. These files
 do not start a run or grant external-action authority by their presence alone.
+
+## Session plans and acceptance
+
+For planning or implementation requests, save the handoff under
+`docs/session-plans/` before calling the session complete, including sessions
+that end before a commit. Follow [Session handoffs](docs/SESSION_HANDOFF.md).
+Map each requested outcome to an observable assertion through its normal entry
+point. Record the failing baseline and passing result when implementing it.
+Report outstanding manual or platform checks explicitly.

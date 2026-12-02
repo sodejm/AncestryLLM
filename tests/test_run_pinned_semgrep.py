@@ -57,6 +57,16 @@ def _rule_payload(*rules: dict[str, object], missed: int | None = None) -> bytes
     return json.dumps(document, separators=(",", ":")).encode()
 
 
+def _registry_payload(version_id: str, rule: dict[str, object]) -> bytes:
+    return json.dumps(
+        {
+            "meta": {"rule": {"version_id": version_id}},
+            "definition": {"rules": [rule]},
+        },
+        separators=(",", ":"),
+    ).encode()
+
+
 def _load_runner() -> ModuleType:
     assert _SCRIPT.is_file(), "the pinned Semgrep runner must be checked in"
     spec = importlib.util.spec_from_file_location("run_pinned_semgrep", _SCRIPT)
@@ -312,52 +322,128 @@ def test_resolves_semgrep_beside_the_script_interpreter(
     assert runner._semgrep_executable() == semgrep
 
 
-@pytest.mark.parametrize(
-    ("name", "semantic_sha256", "sha256", "size"),
-    [
-        (
-            "python",
-            "058375e039e6ddf738c23faa469d195dacc3751851dc02464311a22652c2e271",
-            "de5bc79d074c3b4146338a0bf95830406f169bd91ac590a2f1ef111f162e23f5",
-            502_198,
+def test_configures_reviewed_python_bundle() -> None:
+    runner = _load_runner()
+    (bundle,) = runner.RULE_BUNDLES
+    assert bundle.name == "python"
+    assert bundle.url == "https://semgrep.dev/c/p/python"
+    assert (
+        bundle.semantic_sha256 == "058375e039e6ddf738c23faa469d195dacc3751851dc02464311a22652c2e271"
+    )
+    assert bundle.revisions == (
+        runner.RuleRevision(
+            "de5bc79d074c3b4146338a0bf95830406f169bd91ac590a2f1ef111f162e23f5", 502_198
         ),
-        (
-            "secrets",
-            "87d10cb23eb54cba69a9c79c3e5a1165884cbcb97169c7193973d6cedc18963b",
-            "d1afb323ed493cf9d3ee5044447b989debf033b2b7cc8208662a81b8c162c66a",
-            94_643,
-        ),
-        (
-            "trailofbits",
-            "94aa4358fab490c5c3d556c0435ed3a19fea6f30e7e44851647740c78c8483ca",
-            "3b7a9cf2b0f24affc26615a7b9382d4ac52eaf58c38025f016b8d6323f5067ab",
-            195_569,
-        ),
-    ],
-)
-def test_configures_reviewed_registry_snapshot(
-    name: str, semantic_sha256: str, sha256: str, size: int
+    )
+
+
+def test_configures_version_pinned_reviewed_secrets_snapshot() -> None:
+    runner = _load_runner()
+
+    snapshots = {snapshot.name: snapshot for snapshot in runner.RULE_REGISTRY_SNAPSHOTS}
+    secrets = snapshots["secrets"]
+
+    assert (
+        secrets.semantic_sha256
+        == "989abeac7bb3f93823bdc0ed498e8ad371f4be9ac99758c870e1e89d075774cb"
+    )
+    assert len(secrets.rules) == 52
+    assert all(rule.version_id.isalnum() for rule in secrets.rules)
+    assert len({rule.rule_id for rule in secrets.rules}) == len(secrets.rules)
+
+
+def test_loads_only_expected_versioned_registry_rules(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     runner = _load_runner()
-    bundles = {bundle.name: bundle for bundle in runner.RULE_BUNDLES}
-    bundle = bundles[name]
-
-    assert bundle.url == f"https://semgrep.dev/c/p/{name}"
-    assert bundle.semantic_sha256 == semantic_sha256
-    assert bundle.revisions == (runner.RuleRevision(sha256=sha256, size=size),)
-
-
-def test_configures_reviewed_trailofbits_registry_bundle() -> None:
-    runner = _load_runner()
-
-    bundles = {bundle.name: bundle for bundle in runner.RULE_BUNDLES}
-    trailofbits = bundles["trailofbits"]
-
-    assert trailofbits.url == "https://semgrep.dev/c/p/trailofbits"
-    assert len(trailofbits.include_rule_ids) == 10
-    assert all(
-        rule_id.startswith("trailofbits.generic.") for rule_id in trailofbits.include_rule_ids
+    snapshot = runner.RuleRegistrySnapshot(
+        name="test",
+        semantic_sha256=_semantic_rule_sha256(
+            _rule_payload({"id": "reviewed", "pattern": "secret()"})
+        ),
+        rules=(runner.RegistryRule("reviewed", "Version1"),),
     )
+    payload = _registry_payload("Version1", {"id": "upstream-id", "pattern": "secret()"})
+    monkeypatch.setattr(
+        runner.urllib.request,
+        "urlopen",
+        lambda request, timeout: _Download(payload, request.full_url),
+    )
+
+    assert runner._download_registry_snapshot(snapshot) == [
+        {"id": "reviewed", "pattern": "secret()"}
+    ]
+
+
+def test_rejects_changed_versioned_registry_rule_content(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runner = _load_runner()
+    snapshot = runner.RuleRegistrySnapshot(
+        name="test",
+        semantic_sha256=_semantic_rule_sha256(
+            _rule_payload({"id": "reviewed", "pattern": "secret()"})
+        ),
+        rules=(runner.RegistryRule("reviewed", "Version1"),),
+    )
+    payload = _registry_payload("Version1", {"id": "upstream-id", "pattern": "changed()"})
+    monkeypatch.setattr(
+        runner.urllib.request,
+        "urlopen",
+        lambda request, timeout: _Download(payload, request.full_url),
+    )
+
+    with pytest.raises(ValueError, match="changed semantically"):
+        runner._download_registry_snapshot(snapshot)
+
+
+def test_rejects_mismatched_versioned_registry_rule_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runner = _load_runner()
+    snapshot = runner.RuleRegistrySnapshot(
+        name="test",
+        semantic_sha256=_semantic_rule_sha256(
+            _rule_payload({"id": "reviewed", "pattern": "secret()"})
+        ),
+        rules=(runner.RegistryRule("reviewed", "Version1"),),
+    )
+    monkeypatch.setattr(runner, "_DOWNLOAD_ATTEMPTS", 1)
+    monkeypatch.setattr(
+        runner.urllib.request,
+        "urlopen",
+        lambda request, timeout: _Download(
+            _registry_payload("DifferentVersion", {"id": "upstream-id", "pattern": "secret()"}),
+            request.full_url,
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="version_id='DifferentVersion'"):
+        runner._download_registry_snapshot(snapshot)
+
+
+def test_configures_version_pinned_trailofbits_rules() -> None:
+    runner = _load_runner()
+    snapshot = next(item for item in runner.RULE_REGISTRY_SNAPSHOTS if item.name == "trailofbits")
+    assert (
+        snapshot.semantic_sha256
+        == "4aa0085c653b340cf98ff1eabd231e7975ac69d81d272df59b3e111030b35fda"
+    )
+    expected = {
+        "curl-insecure": "RGTKGnY",
+        "curl-unencrypted-url": "1QTokGb",
+        "gpg-insecure-flags": "BjTe0Jg",
+        "installer-allow-untrusted": "DkTG0Xg",
+        "node-disable-certificate-validation": "GxTPxzL",
+        "openssl-insecure-flags": "WrTdpG9",
+        "ssh-disable-host-key-checking": "0bTwbgN",
+        "tar-insecure-flags": "K3Trq8x",
+        "wget-no-check-certificate": "qkTQnL3",
+        "wget-unencrypted-url": "l4TyOon",
+    }
+    assert [(rule.rule_id, rule.version_id) for rule in snapshot.rules] == [
+        (f"trailofbits.generic.{name}.{name}", version) for name, version in expected.items()
+    ]
 
 
 def test_configures_commit_pinned_reviewed_archives() -> None:
@@ -495,11 +581,21 @@ def test_deduplicates_identical_ids_and_matching_logic_but_rejects_collisions() 
     first = {"id": "first", "message": "one", "severity": "WARNING", "pattern": "danger()"}
     same_id = dict(first)
     same_logic = {"id": "second", "message": "two", "severity": "ERROR", "pattern": "danger()"}
+    registry_presentation_variant = {
+        **first,
+        "metadata": {
+            "source": "https://semgrep.dev/r/first",
+            "shortlink": "https://sg.run/first",
+            "semgrep.dev": {"rule": {"version_id": "Version1"}},
+        },
+    }
 
-    rules, duplicates = runner._deduplicate_rules(((first, same_id, same_logic),))
+    rules, duplicates = runner._deduplicate_rules(
+        ((first, same_id, same_logic, registry_presentation_variant),)
+    )
 
     assert rules == [first]
-    assert duplicates == 2
+    assert duplicates == 3
     with pytest.raises(ValueError, match="id collision has different content: first"):
         runner._deduplicate_rules(((first, {**first, "message": "changed"}),))
     with pytest.raises(ValueError, match="id collision has different content: second"):
@@ -540,6 +636,7 @@ def test_runs_locked_semgrep_with_verified_temporary_configs(
         )
     )
     monkeypatch.setattr(runner, "RULE_BUNDLES", bundles)
+    monkeypatch.setattr(runner, "RULE_REGISTRY_SNAPSHOTS", ())
     monkeypatch.setattr(runner, "RULE_ARCHIVES", ())
     monkeypatch.setattr(
         runner.urllib.request,
