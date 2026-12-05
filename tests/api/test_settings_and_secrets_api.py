@@ -231,6 +231,7 @@ def test_openapi_marks_secret_input_write_only_and_has_no_readback_contract() ->
         f"{API_NAMESPACE}/rootsmagic/presets",
         f"{API_NAMESPACE}/rootsmagic/queries",
         f"{API_NAMESPACE}/rootsmagic/exports",
+        f"{API_NAMESPACE}/rootsmagic/jobs/{{job_id}}/release",
         f"{API_NAMESPACE}/rootsmagic/jobs/{{job_id}}/result",
         f"{API_NAMESPACE}/chat/capability",
         f"{API_NAMESPACE}/chat/sessions",

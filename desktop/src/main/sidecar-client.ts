@@ -1296,6 +1296,10 @@ export function createRootsMagicWorkbenchClient(dependencies: Readonly<{
       return perform(`/api/v1/jobs/${jobId(value)}/cancel`, parseJobSnapshotResult,
         undefined, { method: 'POST' })
     },
+    release(value) {
+      return perform(`${ROOTSMAGIC_PATH}/jobs/${jobId(value)}/release`, parseRootsMagicAcknowledgementResult,
+        undefined, { method: 'POST', body: JSON.stringify({ schema_version: 1 }) })
+    },
   })
 }
 

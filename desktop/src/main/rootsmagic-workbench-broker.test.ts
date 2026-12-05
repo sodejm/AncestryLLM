@@ -58,6 +58,7 @@ async function fixture() {
     }),
     result: vi.fn(async (): Promise<RootsMagicJobResult> => inspection),
     discard: vi.fn(async () => ({ schema_version: 1 as const })), cancel: vi.fn(async () => snapshot(99)),
+    release: vi.fn(async () => ({ schema_version: 1 as const })),
   }
   const native = { selectNewOutputDirectory: vi.fn(async () => join(directory, 'Chosen export')),
     reveal: vi.fn(async () => undefined) }
@@ -106,6 +107,7 @@ describe('native RootsMagic workbench broker', () => {
       client.result.mockResolvedValueOnce({ ...exportResult,
         result: { ...exportResult.result, display_name: displayName, artifact_id: artifact } })
       await broker.result(owner, request(job))
+      expect(client.release).toHaveBeenCalledWith(job.job_id)
       await expect(broker.reveal(owner, { schema_version: 1, artifact_id: artifact })).resolves.toEqual({ schema_version: 1 })
       if (previousArtifact) {
         await expect(broker.reveal(owner, { schema_version: 1, artifact_id: previousArtifact })).rejects.toThrow('FILE_GRANT_FORBIDDEN')

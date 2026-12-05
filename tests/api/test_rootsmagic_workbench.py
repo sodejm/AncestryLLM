@@ -836,3 +836,32 @@ def test_completed_export_result_survives_retention_cleanup_until_discard(tmp_pa
     finally:
         workbench.close()
         jobs.close()
+
+
+def test_released_export_jobs_free_sidecar_capacity(tmp_path: Path) -> None:
+    from ancestryllm.api.rootsmagic_workbench import (
+        NativeRootsMagicWorkbench,
+        _OwnedJob,
+    )
+    from ancestryllm.application.jobs import JobLifecycleService
+    from ancestryllm.core.jobs import CommittedJobResult, JobManager
+
+    jobs = JobLifecycleService(JobManager(max_workers=1), MemoryJobEventRepository())
+    workbench = NativeRootsMagicWorkbench(directory=tmp_path, jobs=jobs)
+    try:
+        for idx in range(105):
+            export_snapshot = workbench._submit(
+                _OwnedJob("export", None),
+                lambda _reporter, i=idx: CommittedJobResult(
+                    {"artifact_id": f"art_{i}", "display_name": f"out_{i}"}
+                ),
+            )
+            assert jobs.manager.wait(export_snapshot.job_id, timeout=5).state is JobState.COMPLETED
+            assert workbench.result(export_snapshot.job_id)["kind"] == "export"
+            workbench.release(export_snapshot.job_id)
+            with pytest.raises(AncestryError) as exc_info:
+                workbench.result(export_snapshot.job_id)
+            assert exc_info.value.code == "ROOTSMAGIC_RESULT_UNAVAILABLE"
+    finally:
+        workbench.close()
+        jobs.close()

@@ -37,6 +37,8 @@ export interface RootsMagicWorkbenchClient {
   discard(sourceRef: string): Promise<Readonly<RootsMagicAcknowledgement>>
   /** Requests cancellation of one job. */
   cancel(jobId: string): Promise<Readonly<JobSnapshot>>
+  /** Releases one completed job result after Main retains its authority. */
+  release?(jobId: string): Promise<Readonly<RootsMagicAcknowledgement>>
 }
 
 /** Defines trusted native operations for selecting and revealing an export directory. */
@@ -498,6 +500,7 @@ export class RootsMagicWorkbenchBroker {
         if (previous.outputId !== undefined) this.outputs.delete(previous.outputId)
         this.jobs.delete(id)
       }
+      await this.client.release?.(job.jobId).catch(() => undefined)
     }
     return result
   }

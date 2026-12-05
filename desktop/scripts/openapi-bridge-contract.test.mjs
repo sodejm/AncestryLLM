@@ -41,6 +41,7 @@ test('OpenAPI bridge surfaces stay aligned with the TypeScript runtime contract'
     '/api/v1/provider-endpoints/validate',
     '/api/v1/provider-profiles',
     '/api/v1/rootsmagic/exports',
+    '/api/v1/rootsmagic/jobs/{job_id}/release',
     '/api/v1/rootsmagic/jobs/{job_id}/result',
     '/api/v1/rootsmagic/presets',
     '/api/v1/rootsmagic/queries',

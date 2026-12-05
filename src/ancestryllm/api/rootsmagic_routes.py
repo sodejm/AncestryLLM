@@ -146,4 +146,9 @@ def rootsmagic_router(
     def result(job_id: str) -> dict[str, Any]:
         return boundary().result(job_id)
 
+    @router.post("/jobs/{job_id}/release", operation_id="releaseInternalRootsMagicJob")
+    def release_job(job_id: str, request: VersionedRequest) -> dict[str, int]:
+        boundary().release(job_id)
+        return {"schema_version": 1}
+
     return router

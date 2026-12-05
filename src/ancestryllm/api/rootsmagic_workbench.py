@@ -285,6 +285,19 @@ class NativeRootsMagicWorkbench:
                 raise _unavailable()
             return {"schema_version": 1, "kind": owned.kind, "result": snapshot.result}
 
+    def release(self, job_id: str) -> None:
+        """Release one completed job result after Main retains its authority."""
+        with self._lock:
+            if self._closed:
+                raise _unavailable()
+            owned = self._owned.get(job_id)
+            if owned is None:
+                return
+            if self._jobs.manager.get(job_id).state in _TERMINAL:
+                owned.discarded = True
+                self._jobs.manager.discard_result(job_id)
+                self._owned.pop(job_id, None)
+
     def cancel_submission(self, capability: str) -> PublicJobSnapshot | None:
         """Reconcile a lost submission reply using its original native authority."""
         if not _CAPABILITY.fullmatch(capability):
