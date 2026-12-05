@@ -4,14 +4,11 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
-  closeSync,
   copyFileSync,
   cpSync,
-  fstatSync,
   lstatSync,
   mkdtempSync,
-  openSync,
-  readSync,
+  readFileSync,
   renameSync,
   rmSync,
 } from 'node:fs'
@@ -74,19 +71,13 @@ const startupDiagnosticCodes = new Set([
 /** Reads only a bounded regular diagnostic file, without following a file symlink. */
 function readStartupDiagnosticFile(path) {
   const maximumBytes = 512 * 1024
-  let descriptor
   try {
-    descriptor = openSync(path, 'r')
-    const opened = fstatSync(descriptor)
+    const content = readFileSync(path, 'utf8')
     const entry = lstatSync(path)
-    if (!opened.isFile() || entry.isSymbolicLink() || entry.dev !== opened.dev || entry.ino !== opened.ino || opened.size > maximumBytes) return ''
-    const buffer = Buffer.alloc(maximumBytes + 1)
-    const bytes = readSync(descriptor, buffer, 0, buffer.length, 0)
-    return bytes > maximumBytes ? '' : buffer.subarray(0, bytes).toString('utf8')
+    if (!entry.isFile() || entry.isSymbolicLink() || Buffer.byteLength(content, 'utf8') > maximumBytes) return ''
+    return content
   } catch {
     return ''
-  } finally {
-    if (descriptor !== undefined) closeSync(descriptor)
   }
 }
 

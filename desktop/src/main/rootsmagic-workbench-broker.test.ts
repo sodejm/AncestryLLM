@@ -135,8 +135,8 @@ describe('native RootsMagic workbench broker', () => {
     const original = await readFile(path)
     const otherPath = join(directory, 'Other.rmtree')
     await writeFile(otherPath, original)
-    const otherIdentity = await lstat(otherPath)
     const handle = await open(otherPath, 'r')
+    const otherIdentity = await handle.stat()
     const prototype = Object.getPrototypeOf(handle) as { stat: typeof handle.stat }
     await handle.close()
     const stat = vi.spyOn(prototype, 'stat').mockResolvedValueOnce(otherIdentity)
