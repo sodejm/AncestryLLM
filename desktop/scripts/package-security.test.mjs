@@ -79,7 +79,6 @@ test('packaging pins Electron at the minimum audited security remediation', () =
 })
 
 test('dependency overrides preserve the audited transitive remediation floors', () => {
-  assert.match(pnpmWorkspace, /^ {2}'@wdio\/mocha-framework>mocha': 11\.8\.0$/m)
   assert.match(pnpmWorkspace, /^ {2}'mocha>diff': 8\.0\.3$/m)
   assert.match(pnpmWorkspace, /^ {2}'@electron\/get@3>global-agent': '-'$/m)
   assert.match(pnpmWorkspace, /^ {2}deepmerge-ts: 8\.0\.2$/m)

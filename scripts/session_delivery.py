@@ -28,6 +28,20 @@ def git(*args):
 
 def quick_base():
     """Choose the branch baseline for the staged handoff check."""
+    merge_head = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], capture_output=True
+    )
+    if merge_head.returncode == 0:
+        merge_oid = merge_head.stdout.decode().strip()
+        for ref in ("refs/remotes/origin/main", "refs/heads/main"):
+            if (
+                subprocess.run(
+                    ["git", "merge-base", "--is-ancestor", merge_oid, ref],
+                    capture_output=True,
+                ).returncode
+                == 0
+            ):
+                return merge_oid
     for ref in ("refs/remotes/origin/main", "refs/heads/main", "HEAD"):
         base = subprocess.run(["git", "merge-base", "HEAD", ref], capture_output=True)
         if base.returncode == 0:

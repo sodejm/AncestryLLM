@@ -391,7 +391,9 @@ export function TaskCenter({ bridge: suppliedBridge }: TaskCenterProps) {
             {cancellableStates.has(snapshot.state) && <Button
               variant="quiet"
               disabled={cancellationPending}
-              aria-label={`Cancel ${snapshot.name}`}
+              aria-label={cancellationPending
+                ? `Requesting cancellation… ${snapshot.name}`
+                : `Cancel task: ${snapshot.name}`}
               onClick={() => void requestCancellation(snapshot)}
             >
               {cancellationPending ? 'Requesting cancellation…' : 'Cancel task'}
