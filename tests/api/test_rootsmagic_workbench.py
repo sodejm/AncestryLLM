@@ -865,3 +865,21 @@ def test_released_export_jobs_free_sidecar_capacity(tmp_path: Path) -> None:
     finally:
         workbench.close()
         jobs.close()
+
+
+def test_release_route_is_reachable_through_authenticated_http_middleware(
+    native_client, api_headers, monkeypatch
+) -> None:
+    from ancestryllm.api.rootsmagic_workbench import NativeRootsMagicWorkbench
+
+    release = Mock(return_value=None)
+    monkeypatch.setattr(NativeRootsMagicWorkbench, "release", release)
+    client, _jobs = native_client
+    response = client.post(
+        "/api/v1/rootsmagic/jobs/job_12345/release",
+        headers=api_headers,
+        json={"schema_version": 1},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"schema_version": 1}
+    release.assert_called_once_with("job_12345")

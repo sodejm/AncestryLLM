@@ -49,6 +49,10 @@ _ROOTSMAGIC_RESULT_ROUTE = re.compile(
     rf"^{re.escape(API_NAMESPACE)}/rootsmagic/jobs/"
     r"[A-Za-z0-9][A-Za-z0-9._~-]{0,31}/result$"
 )
+_ROOTSMAGIC_RELEASE_ROUTE = re.compile(
+    rf"^{re.escape(API_NAMESPACE)}/rootsmagic/jobs/"
+    r"[A-Za-z0-9][A-Za-z0-9._~-]{0,31}/release$"
+)
 _GEDCOM_INTAKE_ROUTE = re.compile(
     rf"^{re.escape(API_NAMESPACE)}/gedcom/intake/"
     r"[A-Za-z0-9][A-Za-z0-9._~-]{0,31}(?P<operation>/roots|/discard)?$"
@@ -129,6 +133,7 @@ def _route_policy(
         }
         or _ROOTSMAGIC_DISCARD_ROUTE.fullmatch(path)
         or _ROOTSMAGIC_SUBMISSION_CANCEL_ROUTE.fullmatch(path)
+        or _ROOTSMAGIC_RELEASE_ROUTE.fullmatch(path)
     ):
         return _RoutePolicy("POST", accepts_json=True)
     if path == f"{API_NAMESPACE}/chat/capability":
