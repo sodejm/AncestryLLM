@@ -113,7 +113,9 @@
         "tests/test_desktop_packaged_process_contract.py",
         "tests/test_desktop_workflow_contract.py",
         "tests/test_release_quality.py",
-        "tests/test_smoke_sidecar.py"
+        "tests/test_smoke_sidecar.py",
+        "desktop/pnpm-lock.yaml",
+        "desktop/pnpm-workspace.yaml"
       ],
       "verify": {
         "command": "python -m pytest -q -o addopts= tests/test_release_quality.py tests/test_desktop_workflow_contract.py",
@@ -238,7 +240,9 @@
         "tests/test_desktop_packaged_process_contract.py",
         "tests/test_desktop_workflow_contract.py",
         "tests/test_release_quality.py",
-        "tests/test_smoke_sidecar.py"
+        "tests/test_smoke_sidecar.py",
+        "desktop/pnpm-lock.yaml",
+        "desktop/pnpm-workspace.yaml"
       ]
     }
   ],

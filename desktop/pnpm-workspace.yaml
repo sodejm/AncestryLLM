@@ -20,6 +20,8 @@ overrides:
   '@xmldom/xmldom@0.8.13': 0.8.15
   serialize-javascript: 7.1.3
   tsx: 4.23.15
+  'cross-spawn@^7': 7.1.2
+  'tar@<8.0.2': 8.1.3
 onlyBuiltDependencies:
   - electron
   - esbuild
@@ -35,3 +37,5 @@ allowBuilds:
   esbuild: true
   geckodriver: false
   libxmljs2: false
+minimumReleaseAgeExclude:
+  - tar@8.1.3
