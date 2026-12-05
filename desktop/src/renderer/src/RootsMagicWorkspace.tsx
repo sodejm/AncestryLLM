@@ -316,6 +316,26 @@ export function RootsMagicWorkspace({ bridge = bridgeFromWindow() }: { bridge?: 
     } finally { if (mounted.current) setDiscarding(false) }
   }
 
+  const retireQuery = useCallback(async (jobId: string): Promise<void> => {
+    const request = { schema_version: 1 as const, job_id: jobId }
+    try {
+      const cancelled = await rootsMagic.cancelJob(request)
+      const initial = cancelled.ok ? cancelled : await rootsMagic.getJob(request)
+      if (!initial.ok) return
+      let snapshot = initial.data
+      if (snapshot.state === 'queued' || snapshot.state === 'running') {
+        const polled = await rootsMagic.getJob(request)
+        if (!polled.ok) return
+        snapshot = polled.data
+      }
+      if (snapshot.state === 'completed') {
+        await rootsMagic.getRootsMagicJobResult(request)
+      }
+    } catch {
+      // Best-effort cleanup; source disposal still clears any remaining retained entries.
+    }
+  }, [rootsMagic])
+
   async function runQuery(queryId: RootsMagicQueryId, offset: number, previousOffsets: readonly number[]) {
     if (!source || queryPending || exportPending || discarding || (queryId !== 'people' && !selectedPerson)) return
     const generation = ++queryGeneration.current
@@ -328,6 +348,8 @@ export function RootsMagicWorkspace({ bridge = bridgeFromWindow() }: { bridge?: 
       setOutput(null)
       setConfirmed(false)
     }
+    let submittedJobId: string | null = null
+    let settled = false
     try {
       const request: RootsMagicQueryRequest = { schema_version: 1, source_ref: source.summary.source_ref,
         query_id: queryId, person_id: queryId === 'people' ? null : selectedPerson?.personId ?? null,
@@ -337,15 +359,18 @@ export function RootsMagicWorkspace({ bridge = bridgeFromWindow() }: { bridge?: 
         if (generation === queryGeneration.current && sourceGeneration.current === operationSourceGeneration) fail(submitted.error.code)
         return
       }
+      submittedJobId = submitted.data.job_id
       const complete = await awaitResult(submitted.data, 'query', () =>
         generation === queryGeneration.current && sourceGeneration.current === operationSourceGeneration)
       if (!complete || complete.kind !== 'query' || generation !== queryGeneration.current
         || sourceGeneration.current !== operationSourceGeneration || !mounted.current) return
+      settled = true
       setQuery({ id: queryId, page: complete.result, previousOffsets })
       setStatus(`${complete.result.returned_rows} rows shown for ${queryId.replace('_', ' ')}.`)
     } catch {
       if (generation === queryGeneration.current && sourceGeneration.current === operationSourceGeneration) fail('ROOTSMAGIC_QUERY_UNAVAILABLE')
     } finally {
+      if (submittedJobId && !settled) void retireQuery(submittedJobId)
       if (generation === queryGeneration.current && sourceGeneration.current === operationSourceGeneration && mounted.current) setQueryPending(false)
     }
   }

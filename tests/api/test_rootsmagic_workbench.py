@@ -791,3 +791,45 @@ def test_source_manifest_rejects_above_advertised_size() -> None:
                 "friendly_name": "tree.rmtree",
             }
         )
+
+
+def test_unacknowledged_export_result_survives_retention_cleanup(tmp_path: Path) -> None:
+    from ancestryllm.api.rootsmagic_workbench import (
+        NativeRootsMagicWorkbench,
+        _OwnedJob,
+    )
+    from ancestryllm.application.jobs import JobLifecycleService
+    from ancestryllm.core.jobs import CommittedJobResult, JobManager
+
+    jobs = JobLifecycleService(JobManager(max_workers=1), MemoryJobEventRepository())
+    workbench = NativeRootsMagicWorkbench(directory=tmp_path, jobs=jobs)
+    try:
+        export_snapshot = workbench._submit(
+            _OwnedJob("export", None),
+            lambda _reporter: CommittedJobResult({"artifact_id": "art_1", "display_name": "out"}),
+        )
+        assert jobs.manager.wait(export_snapshot.job_id, timeout=5).state is JobState.COMPLETED
+
+        for idx in range(105):
+            query_snapshot = workbench._submit(
+                _OwnedJob("query", None),
+                lambda _reporter, i=idx: {"row": i},
+            )
+            assert jobs.manager.wait(query_snapshot.job_id, timeout=5).state is JobState.COMPLETED
+
+        # Export was never acknowledged via result(), so retention cleanup must preserve it.
+        receipt = workbench.result(export_snapshot.job_id)
+        assert receipt == {
+            "schema_version": 1,
+            "kind": "export",
+            "result": {"artifact_id": "art_1", "display_name": "out"},
+        }
+        # Once acknowledged, subsequent retention cleanup can evict the old export.
+        extra = workbench._submit(_OwnedJob("query", None), lambda _reporter: {"row": "extra"})
+        assert jobs.manager.wait(extra.job_id, timeout=5).state is JobState.COMPLETED
+        with pytest.raises(AncestryError) as exc_info:
+            workbench.result(export_snapshot.job_id)
+        assert exc_info.value.code == "ROOTSMAGIC_RESULT_UNAVAILABLE"
+    finally:
+        workbench.close()
+        jobs.close()

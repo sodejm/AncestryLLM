@@ -700,4 +700,25 @@ describe('RootsMagic workspace', () => {
     expect(screen.queryByRole('button', { name: 'Retry export receipt' })).not.toBeInTheDocument()
     expect(bridge.exportRootsMagic).toHaveBeenCalledTimes(previousExport ? 2 : 1)
   })
+
+  it('retires an accepted query job when result retrieval fails transiently', async () => {
+    const bridge = bridgeFor([inspection])
+    vi.mocked(bridge.getRootsMagicJobResult)
+      .mockReset()
+      .mockResolvedValueOnce(success(inspection))
+      .mockResolvedValueOnce(failure('SIDECAR_UNAVAILABLE'))
+      .mockResolvedValueOnce(success(queryResult(people)))
+    vi.mocked(bridge.cancelJob).mockResolvedValueOnce(success({ ...job, state: 'completed' }))
+    render(<RootsMagicWorkspace bridge={bridge} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose RootsMagic source' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'People' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Code: SIDECAR_UNAVAILABLE')
+    await waitFor(() => expect(bridge.cancelJob).toHaveBeenCalledWith({
+      schema_version: 1,
+      job_id: job.job_id,
+    }))
+    await waitFor(() => expect(bridge.getRootsMagicJobResult).toHaveBeenCalledTimes(3))
+  })
 })
