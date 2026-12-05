@@ -34,7 +34,6 @@ test('pnpm 12 controls live in the supported workspace config and lockfile', asy
   }
   assert.match(lockfile, /^settings:\n {2}autoInstallPeers: false$/m)
   for (const [selector, resolution] of [
-    ['@wdio/mocha-framework>mocha', '11.8.0'],
     ['mocha>diff', '8.0.3'],
     ['glob@>=9.0.0 <=14.0.1', '14.0.6'],
     ['minimatch@>=7.0.0 <11.0.1', '11.0.9'],
@@ -45,7 +44,7 @@ test('pnpm 12 controls live in the supported workspace config and lockfile', asy
         .some((line) => lockfile.split('\n').includes(line)),
     )
   }
-  assert.match(lockfile, /^ {2}chokidar@4\.0\.3:$/m)
+  assert.match(lockfile, /^ {2}chokidar@5\.0\.0:$/m)
   assert.doesNotMatch(lockfile, /^ {2}braces@3\.0\.3:$/m)
   assert.match(lockfile, /^ {2}diff@8\.0\.3:$/m)
   assert.doesNotMatch(lockfile, /^ {2}diff@7\.0\.0:$/m)

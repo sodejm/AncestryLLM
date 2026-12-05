@@ -159,7 +159,7 @@ describe('Task Center', () => {
     }
 
     render(<TaskCenter bridge={bridge} />)
-    const cancel = await screen.findByRole('button', { name: `Cancel ${active.name}` })
+    const cancel = await screen.findByRole('button', { name: `Cancel task: ${active.name}` })
     await userEvent.click(cancel)
 
     expect(cancel).toBeDisabled()
@@ -177,6 +177,23 @@ describe('Task Center', () => {
     expect(screen.getByText(/cancellation will happen after the current safe operation completes/i)).toBeVisible()
     expect(screen.getByText(`Cancellation for ${active.name} is waiting for a safe point.`)).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('fictional private parser details')
+  })
+
+  it('requests cancellation from its keyboard-accessible control', async () => {
+    const active = snapshot()
+    const bridge = bridgeFor([active])
+    const user = userEvent.setup()
+
+    render(<TaskCenter bridge={bridge} />)
+
+    const cancel = await screen.findByRole('button', { name: `Cancel task: ${active.name}` })
+    cancel.focus()
+    await user.keyboard('{Enter}')
+
+    await waitFor(() => expect(bridge.cancelJob).toHaveBeenCalledWith({
+      schema_version: 1,
+      job_id: active.job_id,
+    }))
   })
 
   it('preserves one cancellation failure when a sibling cancellation succeeds', async () => {
@@ -201,8 +218,8 @@ describe('Task Center', () => {
     }
 
     render(<TaskCenter bridge={bridge} />)
-    await userEvent.click(await screen.findByRole('button', { name: `Cancel ${first.name}` }))
-    await userEvent.click(screen.getByRole('button', { name: `Cancel ${second.name}` }))
+    await userEvent.click(await screen.findByRole('button', { name: `Cancel task: ${first.name}` }))
+    await userEvent.click(screen.getByRole('button', { name: `Cancel task: ${second.name}` }))
 
     rejectFirst!({
       ok: false,
@@ -217,7 +234,7 @@ describe('Task Center', () => {
 
     resolveSecond!(success(second))
     await waitFor(() => expect(
-      screen.getByRole('button', { name: `Cancel ${second.name}` }),
+      screen.getByRole('button', { name: `Cancel task: ${second.name}` }),
     ).toBeEnabled())
     expect(screen.getByRole('alert')).toHaveTextContent('Code: JOB_NOT_FOUND')
   })

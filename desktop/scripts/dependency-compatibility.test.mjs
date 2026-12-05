@@ -72,7 +72,7 @@ test('Mocha 11 watches newly created nested files through its Chokidar 4 adapter
   const root = await mkdtemp(join(tmpdir(), 'ancestryllm-mocha-watch-'))
   const counterPath = join(root, 'runs.txt')
   const watchedPath = join(root, 'src', 'nested', 'change.js')
-  const mochaCli = await pnpmPackagePath('mocha@11.8.0', 'mocha/bin/mocha.js')
+  const mochaCli = await pnpmPackagePath('mocha@12.0.3', 'mocha/bin/mocha.js')
   await mkdir(join(root, 'src', 'nested'), { recursive: true })
   await mkdir(join(root, 'test'), { recursive: true })
   await writeFile(
@@ -104,7 +104,7 @@ test('Mocha 11 watches newly created nested files through its Chokidar 4 adapter
 
   try {
     await waitFor(
-      () => output.includes('watcher ready') && output.includes('waiting for changes'),
+      () => output.includes('waiting for changes'),
       `Mocha watcher readiness; output was ${JSON.stringify(output)}`,
     )
     await writeFile(watchedPath, 'export const created = true\n')
@@ -122,9 +122,9 @@ test('Mocha 11 watches newly created nested files through its Chokidar 4 adapter
 })
 
 test('Mocha reporters remain compatible with the scoped diff 8 release', async () => {
-  const basePath = await pnpmPackagePath('mocha@11.8.0', 'mocha/lib/reporters/base.js')
+  const basePath = await pnpmPackagePath('mocha@12.0.3', 'mocha/lib/reporters/base.js')
   const diffPackagePath = await pnpmPackagePath('diff@8.0.3', 'diff/package.json')
-  const Base = createRequire(basePath)(basePath)
+  const { Base } = createRequire(basePath)(basePath)
   const diffPackage = JSON.parse(await readFile(diffPackagePath, 'utf8'))
   const previous = { inlineDiffs: Base.inlineDiffs, useColors: Base.useColors }
   Base.useColors = false
@@ -152,7 +152,10 @@ test('WebdriverIO suites remain explicit after the Mocha parent upgrade', () => 
   assert.doesNotMatch(wdioConfig, /^\s*watch\s*:/mu)
   assert.match(wdioConfig, /^\s*specs:\s*\[\],$/mu)
   assert.match(wdioConfig, /^\s*source:\s*\['\.\/e2e\/shell\.wdio\.ts'\],$/mu)
-  assert.match(wdioConfig, /^\s*packaged:\s*\['\.\/e2e\/packaged-shell\.wdio\.ts'\],$/mu)
+  assert.match(
+    wdioConfig,
+    /^\s*packaged:\s*\['\.\/e2e\/packaged-shell\.wdio\.ts', '\.\/e2e\/rootsmagic-workbench\.packaged\.wdio\.ts'\],$/mu,
+  )
 })
 
 test('packaging entry points fail closed for every nonempty legacy proxy switch', () => {
