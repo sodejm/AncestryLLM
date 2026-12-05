@@ -284,9 +284,9 @@ def test_ci_runs_pinned_deterministic_documentation_screenshot_drift_check() -> 
     assert "TZ: UTC" in job
     assert "ANCESTRYLLM_DOCS_SCREENSHOT_REPORT:" not in job.split("steps:\n", maxsplit=1)[0]
     assert "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0" in job
-    assert 'node-version: "26.5.0"' in job
-    assert "pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0" in job
-    assert 'version: "11.9.0"' in job
+    assert 'node-version: "26.13.1"' in job
+    assert "pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1" in job
+    assert 'version: "12.23.0"' in job
     for package in (
         "locales=2.39-0ubuntu8.12",
         "xauth=1:1.1.2-1build1",
@@ -298,11 +298,11 @@ def test_ci_runs_pinned_deterministic_documentation_screenshot_drift_check() -> 
         "xvfb-run --auto-servernum make docs-screenshots-check"
     ) in job
 
-    assert desktop_package["engines"] == {"node": "26.5.0", "pnpm": "11.9.0"}
-    assert desktop_package["packageManager"] == "pnpm@11.9.0"
-    assert desktop_package["devDependencies"]["electron"] == "42.11.16"
-    assert desktop_package["devDependencies"]["@playwright/test"] == "1.62.0"
-    assert desktop_package["devDependencies"]["playwright"] == "1.62.0"
+    assert desktop_package["engines"] == {"node": "26.13.1", "pnpm": "12.23.0"}
+    assert desktop_package["packageManager"] == "pnpm@12.23.0"
+    assert desktop_package["devDependencies"]["electron"] == "45.4.1"
+    assert desktop_package["devDependencies"]["@playwright/test"] == "1.65.1"
+    assert desktop_package["devDependencies"]["playwright"] == "1.65.1"
     assert desktop_package["devDependencies"]["@fontsource/inter"] == "5.3.0"
 
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2" in job
@@ -324,7 +324,7 @@ def test_all_workflows_use_the_cross_platform_pnpm_setup_action() -> None:
     workflows = "\n".join(path.read_text(encoding="utf-8") for path in workflow_paths)
 
     assert (
-        workflows.count("pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0") == 7
+        workflows.count("pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1") == 7
     )
     assert "pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320" not in workflows
 
@@ -522,7 +522,7 @@ def test_git_hooks_keep_edit_loop_cheap_and_move_full_gates_to_pre_push() -> Non
         files: ^(src|tests|scripts)/
 """
     uv_hook = """  - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 8ff2449591c8de025b17661ba76d60237a1ae62b
+    rev: 00eaed0068329eb6ca6bcb8de7b46c372d8d1c19
     hooks:
       - id: uv-lock
         args: ["--check"]
@@ -531,15 +531,18 @@ def test_git_hooks_keep_edit_loop_cheap_and_move_full_gates_to_pre_push() -> Non
     assert uv_hook in hooks
     assert "ancestryllm-lockfile-consistency" not in hooks
     assert "entry: make lock-check" not in hooks
+    assert "exclude: ^desktop/pnpm-lock\\.yaml$" in hooks
+    assert "files: ^desktop/pnpm-lock\\.yaml$" in hooks
+    assert "args: [--allow-multiple-documents]" in hooks
     assert "--fix" not in ruff_hook
     assert "--unsafe-fixes" not in hooks
 
     lock_versions = {
         package["name"]: package["version"] for package in lock["package"] if "version" in package
     }
-    assert lock_versions["ruff"] == "0.16.3"
-    assert bootstrap_policy["uv"]["version"] == "0.12.1"
-    assert bootstrap_policy["uv"]["release_tag"] == "0.12.1"
+    assert lock_versions["ruff"] == "0.17.6"
+    assert bootstrap_policy["uv"]["version"] == "0.13.9"
+    assert bootstrap_policy["uv"]["release_tag"] == "0.13.9"
 
     assert hooks.count("stages: [pre-push]") == 1
     assert "bootstrap: setup hooks" in makefile
@@ -547,6 +550,17 @@ def test_git_hooks_keep_edit_loop_cheap_and_move_full_gates_to_pre_push() -> Non
     assert "$(UV_BIN) lock --check" in makefile
     assert "pre-push: system-python\n\t@$(PYTHON) scripts/run_pre_push.py" in makefile
     assert "install --hook-type pre-commit --hook-type pre-push" in makefile
+
+
+def test_canonical_macos_environment_matches_exact_desktop_toolchain() -> None:
+    environment = (ROOT / ".codex/environments/environment.toml").read_text(encoding="utf-8")
+
+    assert 'node_version="26.13.1"' in environment
+    assert 'pnpm_version="12.23.0"' in environment
+    assert "node-v26.13.1-darwin-arm64" in environment
+    assert "pnpm-12.23.0/node_modules/.bin" in environment
+    assert 'test "$(node --version)" = "v26.13.1"' in environment
+    assert 'test "$(pnpm --version)" = "12.23.0"' in environment
 
 
 def test_ci_docs_preserve_the_two_phase_ruleset_migration() -> None:
@@ -566,15 +580,15 @@ def test_code_docs_check_is_required_in_ci_and_release_readiness() -> None:
     ci_quality = _job(ci, "quality")
     readiness_quality = _job(readiness, "quality")
     setup_node = "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1"
-    setup_pnpm = "pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413"
+    setup_pnpm = "pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115"
 
     for quality_job in (ci_quality, readiness_quality):
         assert quality_job.count("make code-docs-check") == 1
         assert quality_job.count("scripts/check_code_documentation.py") == 1
         assert setup_node in quality_job
-        assert 'node-version: "26.5.0"' in quality_job
+        assert 'node-version: "26.13.1"' in quality_job
         assert setup_pnpm in quality_job
-        assert 'version: "11.9.0"' in quality_job
+        assert 'version: "12.23.0"' in quality_job
     assert "code-docs-check:" in makefile, "Makefile must define code-docs-check target"
     assert makefile.count("check_code_documentation.py") == 2, (
         "Makefile code-docs-check target must invoke check_code_documentation.py"

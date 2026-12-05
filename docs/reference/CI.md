@@ -21,7 +21,7 @@ Run targeted tests while editing. `make bootstrap` installs two hook tiers:
   failure recovery, and validation limits.
 
 The exact hook commits match the lock-resolved Ruff 0.16.1 and repository uv
-0.12.1 versions. CI and Make remain authoritative: `make lint` also applies
+0.13.9 versions. CI and Make remain authoritative: `make lint` also applies
 the checked-in GFM structural checks to every tracked Markdown file, whether
 or not a contributor installed the hooks. `make code-docs-check` is the
 separate, canonical declaration-documentation gate for Python, Swift, and the
@@ -29,13 +29,13 @@ desktop TypeScript/JavaScript tree.
 
 `make setup` first runs the
 [verified uv bootstrap](../security/verified-uv-bootstrap.md), then uses the
-repository-local `.tools/uv/uv` binary to install the locked environment
+repository-local `.tools/uv/0.13.9/uv` binary to install the locked environment
 without changing Git hooks. It requires a system-supplied Python 3.12-3.15;
 `.python-version` selects 3.12 by default, and `[tool.uv]` disables Python
 downloads. Setup runs the exact full-profile command
 `uv sync --locked --all-extras --all-groups`. The bootstrap refuses an
 unverified `uv` from `PATH`, re-hashes a cached local binary, and emits the sanitized
-`.tools/receipts/uv-bootstrap.json` receipt before `uv --version` or another
+`.tools/receipts/uv-bootstrap-0.13.9.json` receipt before `uv --version` or another
 `uv` command may run. This is the appropriate target for automation and
 disposable environments. Local developers authenticate once with
 `gh auth login --hostname github.com`; headless shells provide `GH_TOKEN`
@@ -66,7 +66,7 @@ no-op. The Make targets remain the supported local developer interfaces.
 | Local full setup | All application extras and every dependency group, including `release-verifier` |
 | Python test matrix | `test` plus `all-llm` |
 | Quality | `lint` plus `typecheck`; exact ty is installed only for its visible advisory step |
-| Declaration documentation | `lint` plus the frozen desktop workspace under exact Node 26.5.0 and pnpm 11.9.0 |
+| Declaration documentation | `lint` plus the frozen desktop workspace under exact Node 26.13.1 and pnpm 12.23.0 |
 | Dependency audit, SBOM, and workflow audit | `security`; the pinned Semgrep script remains independent |
 | Package and release construction | `build`; release construction also installs `security` only for SBOM generation |
 | Production PyPI artifact verification | `release-verifier` only |
@@ -95,7 +95,7 @@ maintenance procedure are documented in [Dependency
 maintenance](DEPENDENCY_MAINTENANCE.md).
 
 The Python 3.12 quality job and its release-readiness counterpart install exact
-Node 26.5.0 and pnpm 11.9.0 before calling `make code-docs-check`. That Make
+Node 26.13.1 and pnpm 12.23.0 before calling `make code-docs-check`. That Make
 target owns the Ruff declaration subset, the tracked-file and Swift DocC
 classifier, the TypeScript compiler-AST export/security-boundary check, and the
 exact-pinned `eslint-plugin-jsdoc` syntax and description rules. The desktop
@@ -317,20 +317,21 @@ matrix. See the [desktop verification guide](../DESKTOP_VERIFICATION.md).
 ## Semgrep rule policy
 
 The Semgrep gate scans the whole repository with one generated, local config.
-Every upstream input is pinned by exact bytes and semantic content, and rules
-with identical IDs or matching logic are deduplicated before Semgrep runs. A
-changed archive, missing reviewed rule, conflicting rule ID, or unreviewed
-redirect fails closed.
+The gate verifies each upstream input against its committed digest and
+deduplicates rules with identical IDs or matching logic before Semgrep runs.
+A changed archive, missing rule, conflicting rule ID or unreviewed redirect
+blocks the scan.
 
-The registry snapshots contain 151 Python rules and 52 secrets rules, plus the
-ten selected Trail of Bits rules below. When registry content changes, review
-the downloaded rules and selected IDs, update both the byte and semantic pins
-in `scripts/run_pinned_semgrep.py` and its contract tests, and run the security
-gate before committing. For a new byte encoding of an existing ruleset,
-verify that the decoded rules produce the reviewed semantic digest before
-adding the byte digest. The secrets and Trail of Bits bundles each have two
-reviewed byte encodings with identical decoded rules. Remove obsolete byte
-encodings when the rules change.
+The Python bundle contains 151 rules. The gate checks both the byte digest and
+the semantic digest. For a new encoding, confirm that the decoded rules match
+the approved definitions before adding its byte digest.
+
+The 52 secrets rules and ten Trail of Bits rules each have a version-specific
+Semgrep Registry endpoint. The gate verifies each version ID and the semantic
+digest of the complete set. To update either set, compare the versioned
+definitions with the approved rules, update the ID pairs and digest in
+`scripts/run_pinned_semgrep.py` and its contract tests, then run
+`make security` before committing.
 
 The reviewed third-party additions deliberately cover only current repository
 surfaces:
