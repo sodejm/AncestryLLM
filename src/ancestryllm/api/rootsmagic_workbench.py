@@ -73,7 +73,6 @@ class _OwnedJob:
     kind: str
     source_ref: str | None
     discarded: bool = False
-    acknowledged: bool = False
     submission_capability: str | None = None
 
 
@@ -148,16 +147,14 @@ class NativeRootsMagicWorkbench:
             if self._closed:
                 raise _unavailable()
             # Bound private result retention separately from Task Center history,
-            # while preserving unacknowledged committed export receipts for retry.
+            # while preserving completed export receipts until the source is discarded.
             for job_id in tuple(self._owned):
                 if len(self._owned) < 100:
                     break
                 candidate = self._owned[job_id]
                 state = self._jobs.manager.get(job_id).state
                 if state in _TERMINAL and not (
-                    candidate.kind == "export"
-                    and state == JobState.COMPLETED
-                    and not candidate.acknowledged
+                    candidate.kind == "export" and state == JobState.COMPLETED
                 ):
                     self._jobs.manager.discard_result(job_id)
                     self._owned.pop(job_id)
@@ -286,7 +283,6 @@ class NativeRootsMagicWorkbench:
             snapshot = self._jobs.manager.get(job_id)
             if snapshot.state != JobState.COMPLETED or not isinstance(snapshot.result, dict):
                 raise _unavailable()
-            owned.acknowledged = True
             return {"schema_version": 1, "kind": owned.kind, "result": snapshot.result}
 
     def cancel_submission(self, capability: str) -> PublicJobSnapshot | None:

@@ -721,4 +721,28 @@ describe('RootsMagic workspace', () => {
     }))
     await waitFor(() => expect(bridge.getRootsMagicJobResult).toHaveBeenCalledTimes(3))
   })
+
+  it('keeps pagination bound to the submitted filter when the input changes before paging', async () => {
+    const firstPage = { ...people, has_more: true, next_offset: 25, total_rows: 30 }
+    const secondPage = { ...people, offset: 25, has_more: false, next_offset: null, total_rows: 30 }
+    const bridge = bridgeFor([inspection, queryResult(firstPage), queryResult(secondPage)])
+    render(<RootsMagicWorkspace bridge={bridge} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose RootsMagic source' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'People' }))
+    await screen.findByRole('button', { name: 'Next page' })
+
+    await userEvent.type(screen.getByLabelText('Find people by name'), 'EditedWithoutSearch')
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
+
+    await waitFor(() => expect(bridge.queryRootsMagic).toHaveBeenLastCalledWith({
+      schema_version: 1,
+      source_ref: sourceRef,
+      query_id: 'people',
+      person_id: null,
+      name_filter: '',
+      offset: 25,
+      page_size: 25,
+    }))
+  })
 })

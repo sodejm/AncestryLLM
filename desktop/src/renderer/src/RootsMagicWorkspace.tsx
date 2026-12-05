@@ -23,7 +23,7 @@ const MAX_GENERATIONS = 100
 
 type Source = Readonly<{ grant: FileGrant; summary: RootsMagicSourceSummary }>
 type SelectedPerson = Readonly<{ personId: number; label: string }>
-type QueryState = Readonly<{ id: RootsMagicQueryId; page: RootsMagicResultPage; previousOffsets: readonly number[] }>
+type QueryState = Readonly<{ id: RootsMagicQueryId; page: RootsMagicResultPage; previousOffsets: readonly number[]; nameFilter: string }>
 
 const bridgeFromWindow = (): AncestryBridge => (window as unknown as { ancestry: AncestryBridge }).ancestry
 
@@ -336,7 +336,12 @@ export function RootsMagicWorkspace({ bridge = bridgeFromWindow() }: { bridge?: 
     }
   }, [rootsMagic])
 
-  async function runQuery(queryId: RootsMagicQueryId, offset: number, previousOffsets: readonly number[]) {
+  async function runQuery(
+    queryId: RootsMagicQueryId,
+    offset: number,
+    previousOffsets: readonly number[],
+    activeFilter: string = nameFilter,
+  ) {
     if (!source || queryPending || exportPending || discarding || (queryId !== 'people' && !selectedPerson)) return
     const generation = ++queryGeneration.current
     const operationSourceGeneration = sourceGeneration.current
@@ -353,7 +358,7 @@ export function RootsMagicWorkspace({ bridge = bridgeFromWindow() }: { bridge?: 
     try {
       const request: RootsMagicQueryRequest = { schema_version: 1, source_ref: source.summary.source_ref,
         query_id: queryId, person_id: queryId === 'people' ? null : selectedPerson?.personId ?? null,
-        name_filter: queryId === 'people' ? nameFilter : '', offset, page_size: PAGE_SIZE }
+        name_filter: queryId === 'people' ? activeFilter : '', offset, page_size: PAGE_SIZE }
       const submitted = await rootsMagic.queryRootsMagic(request)
       if (!submitted.ok) {
         if (generation === queryGeneration.current && sourceGeneration.current === operationSourceGeneration) fail(submitted.error.code)
@@ -365,7 +370,7 @@ export function RootsMagicWorkspace({ bridge = bridgeFromWindow() }: { bridge?: 
       if (!complete || complete.kind !== 'query' || generation !== queryGeneration.current
         || sourceGeneration.current !== operationSourceGeneration || !mounted.current) return
       settled = true
-      setQuery({ id: queryId, page: complete.result, previousOffsets })
+      setQuery({ id: queryId, page: complete.result, previousOffsets, nameFilter: activeFilter })
       setStatus(`${complete.result.returned_rows} rows shown for ${queryId.replace('_', ' ')}.`)
     } catch {
       if (generation === queryGeneration.current && sourceGeneration.current === operationSourceGeneration) fail('ROOTSMAGIC_QUERY_UNAVAILABLE')
@@ -540,9 +545,9 @@ export function RootsMagicWorkspace({ bridge = bridgeFromWindow() }: { bridge?: 
         </table>
         <p>{query.page.total_rows === null ? 'Total rows are not available.' : `${query.page.total_rows} total rows.`}</p>
         <Button type="button" variant="quiet" disabled={queryPending || exportPending || discarding || query.previousOffsets.length === 0}
-          onClick={() => { const prior = query.previousOffsets.at(-1); if (prior !== undefined) void runQuery(query.id, prior, query.previousOffsets.slice(0, -1)) }}>Previous page</Button>
+          onClick={() => { const prior = query.previousOffsets.at(-1); if (prior !== undefined) void runQuery(query.id, prior, query.previousOffsets.slice(0, -1), query.nameFilter) }}>Previous page</Button>
         <Button type="button" variant="quiet" disabled={queryPending || exportPending || discarding || !query.page.has_more || query.page.next_offset === null}
-          onClick={() => { if (query.page.next_offset !== null) void runQuery(query.id, query.page.next_offset, [...query.previousOffsets, query.page.offset]) }}>Next page</Button>
+          onClick={() => { if (query.page.next_offset !== null) void runQuery(query.id, query.page.next_offset, [...query.previousOffsets, query.page.offset], query.nameFilter) }}>Next page</Button>
       </section>}
     </section>}
 
