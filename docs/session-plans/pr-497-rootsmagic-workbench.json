@@ -115,7 +115,10 @@
         "tests/test_release_quality.py",
         "tests/test_smoke_sidecar.py",
         "desktop/pnpm-lock.yaml",
-        "desktop/pnpm-workspace.yaml"
+        "desktop/pnpm-workspace.yaml",
+        "desktop/scripts/package-security.test.mjs",
+        "desktop/scripts/workspace-config.test.mjs",
+        "desktop/src/renderer/src/TaskCenter.tsx"
       ],
       "verify": {
         "command": "python -m pytest -q -o addopts= tests/test_release_quality.py tests/test_desktop_workflow_contract.py",
@@ -242,7 +245,10 @@
         "tests/test_release_quality.py",
         "tests/test_smoke_sidecar.py",
         "desktop/pnpm-lock.yaml",
-        "desktop/pnpm-workspace.yaml"
+        "desktop/pnpm-workspace.yaml",
+        "desktop/scripts/package-security.test.mjs",
+        "desktop/scripts/workspace-config.test.mjs",
+        "desktop/src/renderer/src/TaskCenter.tsx"
       ]
     }
   ],

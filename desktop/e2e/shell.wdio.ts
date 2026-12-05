@@ -470,7 +470,7 @@ describe('source-built desktop shell', () => {
       ;(window as unknown as { __ancestryTaskTrace: TaskTrace }).__ancestryTaskTrace = trace
     })
 
-    await click('button[aria-label="Cancel Prepare fictional export"]')
+    await click('button[aria-label="Cancel task: Prepare fictional export"]')
     await browser.waitUntil(async () => (await main.getText()).includes('Cancelled'), {
       timeoutMsg: 'Expected the task cancellation to reach a terminal state',
     })
