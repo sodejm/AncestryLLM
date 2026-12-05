@@ -147,27 +147,26 @@ interface SourceFileApproval {
 
 async function inspectSource(path: string, maximum: number, approved: Readonly<FileFingerprint>, checkpoint: () => void): Promise<Readonly<SourceFileApproval>> {
   checkpoint()
-  const before = await lstat(path)
-  checkpoint()
-  if (!matchesApprovedSource(before, approved, maximum)) fail('FILE_SELECTION_INVALID')
-  const canonical = await realpath(path)
-  checkpoint()
-  if (canonical !== resolve(path)) fail('FILE_SELECTION_INVALID')
   const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   const hash = createHash('sha256')
   const buffer = Buffer.allocUnsafe(1024 * 1024)
   let identity: Readonly<{ dev: string; ino: string }>
+  let totalSize: number
   try {
     const opened = await handle.stat()
     checkpoint()
     if (!matchesApprovedSource(opened, approved, maximum)) fail('FILE_SELECTION_INVALID')
+    const canonical = await realpath(path)
+    checkpoint()
+    if (canonical !== resolve(path)) fail('FILE_SELECTION_INVALID')
     const exact = await handle.stat({ bigint: true })
     if (Number(exact.dev) !== opened.dev || Number(exact.ino) !== opened.ino) fail('FILE_SELECTION_INVALID')
     identity = { dev: exact.dev.toString(), ino: exact.ino.toString() }
+    totalSize = opened.size
     let position = 0
-    while (position < before.size) {
+    while (position < totalSize) {
       checkpoint()
-      const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, before.size - position), position)
+      const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, totalSize - position), position)
       checkpoint()
       if (bytesRead === 0) fail('FILE_SELECTION_INVALID')
       hash.update(buffer.subarray(0, bytesRead))
@@ -188,7 +187,7 @@ async function inspectSource(path: string, maximum: number, approved: Readonly<F
   if (!matchesApprovedSource(after, approved, maximum)) fail('FILE_SELECTION_INVALID')
   const finalIdentity = await lstat(path, { bigint: true })
   if (finalIdentity.dev.toString() !== identity.dev || finalIdentity.ino.toString() !== identity.ino) fail('FILE_SELECTION_INVALID')
-  return Object.freeze({ ...identity, size_bytes: before.size, sha256: hash.digest('hex') })
+  return Object.freeze({ ...identity, size_bytes: totalSize, sha256: hash.digest('hex') })
 }
 
 async function inspectCompanion(path: string, maximum: number, checkpoint: () => void): Promise<Readonly<SourceFileApproval> | null> {

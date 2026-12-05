@@ -5,7 +5,6 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   closeSync,
-  constants,
   copyFileSync,
   cpSync,
   fstatSync,
@@ -77,11 +76,10 @@ function readStartupDiagnosticFile(path) {
   const maximumBytes = 512 * 1024
   let descriptor
   try {
-    const entry = lstatSync(path)
-    if (!entry.isFile() || entry.isSymbolicLink() || entry.size > maximumBytes) return ''
-    descriptor = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    descriptor = openSync(path, 'r')
     const opened = fstatSync(descriptor)
-    if (!opened.isFile() || opened.size > maximumBytes) return ''
+    const entry = lstatSync(path)
+    if (!opened.isFile() || entry.isSymbolicLink() || entry.dev !== opened.dev || entry.ino !== opened.ino || opened.size > maximumBytes) return ''
     const buffer = Buffer.alloc(maximumBytes + 1)
     const bytes = readSync(descriptor, buffer, 0, buffer.length, 0)
     return bytes > maximumBytes ? '' : buffer.subarray(0, bytes).toString('utf8')

@@ -83,9 +83,15 @@ describe('native RootsMagic workbench broker', () => {
       const manifest = JSON.parse(await readFile(join(directory, `${capability}.rootsmagic-source.json`), 'utf8'))
       expect(manifest.schema_version).toBe(2)
       for (const [file, part] of [[path, manifest], [`${path}-wal`, manifest.wal], [`${path}-shm`, manifest.shm]] as const) {
-        const stat = await lstat(file, { bigint: true })
-        expect(part).toMatchObject({ dev: stat.dev.toString(), ino: stat.ino.toString(),
-          size_bytes: Number(stat.size), sha256: createHash('sha256').update(await readFile(file)).digest('hex') })
+        const handle = await open(file, 'r')
+        try {
+          const stat = await handle.stat({ bigint: true })
+          const bytes = await handle.readFile()
+          expect(part).toMatchObject({ dev: stat.dev.toString(), ino: stat.ino.toString(),
+            size_bytes: Number(stat.size), sha256: createHash('sha256').update(bytes).digest('hex') })
+        } finally {
+          await handle.close()
+        }
       }
       return snapshot(1)
     })
@@ -130,7 +136,7 @@ describe('native RootsMagic workbench broker', () => {
     const otherPath = join(directory, 'Other.rmtree')
     await writeFile(otherPath, original)
     const otherIdentity = await lstat(otherPath)
-    const handle = await open(path, 'r')
+    const handle = await open(otherPath, 'r')
     const prototype = Object.getPrototypeOf(handle) as { stat: typeof handle.stat }
     await handle.close()
     const stat = vi.spyOn(prototype, 'stat').mockResolvedValueOnce(otherIdentity)
@@ -321,17 +327,19 @@ describe('native RootsMagic workbench broker', () => {
   })
 
   it('stops reading source bytes when inspection is cancelled during hashing', async () => {
-    const { broker, client, files, owner, path } = await fixture()
+    const { broker, client, files, owner, directory, path } = await fixture()
     await writeFile(path, Buffer.alloc(3 * 1024 * 1024))
+    const protoPath = join(directory, 'Proto.rmtree')
+    await writeFile(protoPath, 'proto')
+    const protoHandle = await open(protoPath, 'r')
+    const prototype = Object.getPrototypeOf(protoHandle) as { read: typeof protoHandle.read }
+    const originalRead = prototype.read
+    await protoHandle.close()
     files.resolveReadGrant.mockResolvedValueOnce({ grantId: grant, purpose: 'rootsmagic-read',
       access: 'read', path, maxBytes: 8 * 1024 * 1024 * 1024, fingerprint: await lstat(path) })
     const controller = new AbortController()
-    const handle = await open(path, 'r')
-    const prototype = Object.getPrototypeOf(handle) as { read: typeof handle.read }
-    const originalRead = prototype.read
-    await handle.close()
     let reads = 0
-    const read = vi.spyOn(prototype, 'read').mockImplementation(async function (this: typeof handle, ...args) {
+    const read = vi.spyOn(prototype, 'read').mockImplementation(async function (this: typeof protoHandle, ...args) {
       const result = await originalRead.apply(this, args)
       reads += 1
       controller.abort()
