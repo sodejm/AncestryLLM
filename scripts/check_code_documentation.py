@@ -143,6 +143,7 @@ NON_COMMENT_FORMAT_MAP: Final[dict[str, str]] = {
     "config/uv-bootstrap-policy.json": "docs/security/verified-uv-bootstrap.md",
     # Dependency-audit export exclusions and their fail-closed review procedure.
     "config/dependency-audit-exclusions.json": "docs/reference/DEPENDENCY_MAINTENANCE.md",
+    "repository.cdx.json": "docs/reference/DEPENDENCY_MAINTENANCE.md",
     # Version 1 security dependency policy and its reviewed update procedure.
     "config/version-1-security-policy.json": "docs/RELEASING.md",
     # Version 1 release-quality policy and its reviewed update procedure.

@@ -112,6 +112,29 @@ jobs:
       - name: Check uv lockfile consistency
         run: uv lock --check
 
+  cyclonedx-sbom:
+    name: CycloneDX SBOM
+    needs: lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      attestations: read # required by the verified uv provenance preflight
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Set up verified uv
+        uses: ./.github/actions/setup-verified-uv
+        with:
+          python-version: "3.12"
+          receipt-artifact-name: uv-bootstrap-ci-cyclonedx-sbom
+      - name: Check committed CycloneDX inventory
+        run: uv run --locked --group security python -m scripts.generate_repository_sbom --check
+
   test:
     name: test (${{ matrix.python }})
     needs: lockfile
@@ -564,6 +587,7 @@ jobs:
     needs:
       - changes
       - lockfile
+      - cyclonedx-sbom
       - test
       - mutation-recovery
       - quality
@@ -582,6 +606,7 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           LOCKFILE_RESULT: ${{ needs.lockfile.result }}
+          CYCLONEDX_SBOM_RESULT: ${{ needs.cyclonedx-sbom.result }}
           TEST_RESULT: ${{ needs.test.result }}
           MUTATION_RECOVERY_RESULT: ${{ needs.mutation-recovery.result }}
           QUALITY_RESULT: ${{ needs.quality.result }}
@@ -604,6 +629,7 @@ jobs:
 
           require_success changes "$CHANGES_RESULT"
           require_success lockfile "$LOCKFILE_RESULT"
+          require_success cyclonedx-sbom "$CYCLONEDX_SBOM_RESULT"
           require_success test "$TEST_RESULT"
           require_success mutation-recovery "$MUTATION_RECOVERY_RESULT"
           require_success quality "$QUALITY_RESULT"

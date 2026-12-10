@@ -1,0 +1,68 @@
+{
+  "stage": "implementation",
+  "request": "Commit a CycloneDX SBOM and require every future pull request to carry an up-to-date inventory.",
+  "scope": "Inventory the four committed package lockfiles and use the existing required PR gate to enforce freshness.",
+  "setup": "From the repository root, install a supported system Python and run make verified-uv. Enable repository Git hooks with make hooks.",
+  "constraints": "Preserve the existing artifact SBOM interfaces and branch protections. Fail a pull request for a missing or stale SBOM without rewriting it. Limit this inventory to the reviewed lockfile sources.",
+  "steps": [
+    {
+      "action": "Read both uv locks and the pnpm and npm locks, including both pnpm documents. Generate and track a deterministic CycloneDX inventory with source digests and package URLs.",
+      "paths": ["scripts/generate_repository_sbom.py", "repository.cdx.json", "pyproject.toml", "uv.lock", "Makefile", "scripts/check_code_documentation.py"],
+      "verify": {
+        "command": "make repository-sbom-check",
+        "expected": "Exit zero for the tracked inventory and fail for absent or stale inventory without changing files."
+      }
+    },
+    {
+      "action": "Run the inventory check after the lockfile consistency job and require its success in the protected PR gate. Document coverage and update steps.",
+      "paths": [".github/workflows/ci.yml", "tests/test_ci_workflow_contract.py", "docs/reference/CI.md", "docs/reference/DEPENDENCY_MAINTENANCE.md"],
+      "verify": {
+        "command": "python -m pytest -q -o addopts= tests/test_repository_sbom.py tests/test_ci_workflow_contract.py tests/test_dependency_group_contract.py",
+        "expected": "All focused acceptance tests pass. The workflow contract catches omission of the SBOM job or its required success condition."
+      }
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "success",
+      "entrypoint": "uv dependency groups",
+      "given": "The project uses separate test and security environments.",
+      "when": "Inspect the declared group dependencies used by the SBOM generator and its tests.",
+      "then": "Both groups explicitly declare the YAML parser and the other dependency groups retain their existing members.",
+      "paths": ["pyproject.toml", "tests/test_dependency_group_contract.py"],
+      "runner": "pytest",
+      "test": "tests/test_dependency_group_contract.py::test_dev_extra_is_replaced_by_exact_purpose_specific_groups"
+    },
+    {
+      "kind": "success",
+      "entrypoint": "python -m scripts.generate_repository_sbom",
+      "given": "Copies of the four committed lockfiles and their associated dependency declarations are available.",
+      "when": "Generate the inventory twice and check the result and the tracked inventory.",
+      "then": "The output is byte-identical, carries the CycloneDX version and unique package URLs, and identifies entries from each lockfile including both pnpm documents.",
+      "paths": ["scripts/generate_repository_sbom.py", "repository.cdx.json", "pyproject.toml", "uv.lock", "Makefile", "scripts/check_code_documentation.py", "tests/test_repository_sbom.py"],
+      "runner": "pytest",
+      "test": "tests/test_repository_sbom.py::test_repository_sbom_covers_each_committed_lockfile"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "python -m scripts.generate_repository_sbom --check",
+      "given": "The inventory is absent or a covered dependency input changes after generation.",
+      "when": "Run the check for the missing and stale states, then regenerate and check again.",
+      "then": "Both incomplete states return exit one without modifying files. The regenerated inventory passes.",
+      "paths": ["scripts/generate_repository_sbom.py", "tests/test_repository_sbom.py"],
+      "runner": "pytest",
+      "test": "tests/test_repository_sbom.py::test_repository_sbom_rejects_missing_and_stale_inventories"
+    },
+    {
+      "kind": "boundary",
+      "entrypoint": "GitHub CI workflow contract",
+      "given": "A pull request runs the protected aggregate PR gate.",
+      "when": "Inspect the required job results consumed by that gate.",
+      "then": "The gate requires successful completion of the CycloneDX SBOM job, alongside the existing jobs.",
+      "paths": [".github/workflows/ci.yml", "tests/test_ci_workflow_contract.py"],
+      "runner": "pytest",
+      "test": "tests/test_ci_workflow_contract.py::test_ci_uses_one_stable_aggregate_pull_request_gate"
+    }
+  ],
+  "pending": []
+}

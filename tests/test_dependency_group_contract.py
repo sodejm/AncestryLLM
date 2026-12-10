@@ -18,10 +18,12 @@ EXPECTED_GROUPS = {
         "pytest>=9,<10",
         "pytest-cov>=7,<8",
         "pytest-mock>=3.15,<4",
+        "PyYAML>=6.0.4,<7",
     ],
     "security": [
         "cyclonedx-bom>=7.2,<8",
         "pip-audit>=2.10,<3",
+        "PyYAML>=6.0.4,<7",
         "zizmor==1.29.0",
     ],
     "build": [
@@ -76,6 +78,7 @@ OLD_DEV_DEPENDENCIES = {
 NEW_ADVISORY_DEPENDENCIES = {"ty==0.0.72"}
 NEW_BUILD_EVALUATION_DEPENDENCIES = {"uv_build>=0.12.0,<0.13"}
 NEW_DOCS_SCREENSHOT_DEPENDENCIES = {"markdown-it-py>=4,<5"}
+NEW_REPOSITORY_SBOM_DEPENDENCIES = {"PyYAML>=6.0.4,<7"}
 
 
 def _project() -> dict[str, Any]:
@@ -127,6 +130,7 @@ def test_every_old_dev_dependency_has_one_deliberate_destination() -> None:
         | NEW_ADVISORY_DEPENDENCIES
         | NEW_BUILD_EVALUATION_DEPENDENCIES
         | NEW_DOCS_SCREENSHOT_DEPENDENCIES
+        | NEW_REPOSITORY_SBOM_DEPENDENCIES
     )
     assert moved >= NEW_ADVISORY_DEPENDENCIES
     assert moved >= NEW_BUILD_EVALUATION_DEPENDENCIES
@@ -180,6 +184,8 @@ def test_make_profiles_select_only_their_declared_groups() -> None:
         "dependency-audit": {"security"},
         "security-static": set(),
         "sbom": {"security"},
+        "repository-sbom": {"security"},
+        "repository-sbom-check": {"security"},
         "package": {"build"},
         "evaluate-uv-build": {"build"},
         "workflow-audit": {"security"},

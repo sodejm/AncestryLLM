@@ -24,10 +24,10 @@ endif
 SYSTEM_PYTHON_EXECUTABLE := $(shell "$(PYTHON)" -c 'import os, sys; print(os.path.realpath(sys.executable))' 2>/dev/null)
 export UV_PYTHON := $(SYSTEM_PYTHON_EXECUTABLE)
 
-.PHONY: help system-python verified-uv setup bootstrap console lock lock-check test lint markdown-check typecheck typecheck-ty dependency-audit security-static security pre-push sbom package evaluate-uv-build container-policy container-compose-config workflow-audit hooks desktop-install desktop-check desktop-e2e desktop-security code-docs-check docs-cutover docs-screenshots docs-screenshots-check docs-terminal-screenshots
+.PHONY: help system-python verified-uv setup bootstrap console lock lock-check test lint markdown-check typecheck typecheck-ty dependency-audit security-static security pre-push sbom repository-sbom repository-sbom-check package evaluate-uv-build container-policy container-compose-config workflow-audit hooks desktop-install desktop-check desktop-e2e desktop-security code-docs-check docs-cutover docs-screenshots docs-screenshots-check docs-terminal-screenshots
 
 help:
-	@echo "Available targets: setup bootstrap console lock lock-check test lint markdown-check typecheck typecheck-ty dependency-audit security pre-push sbom package evaluate-uv-build container-policy container-compose-config workflow-audit hooks desktop-install desktop-check desktop-e2e desktop-security code-docs-check docs-cutover docs-screenshots docs-screenshots-check docs-terminal-screenshots"
+	@echo "Available targets: setup bootstrap console lock lock-check test lint markdown-check typecheck typecheck-ty dependency-audit security pre-push sbom repository-sbom repository-sbom-check package evaluate-uv-build container-policy container-compose-config workflow-audit hooks desktop-install desktop-check desktop-e2e desktop-security code-docs-check docs-cutover docs-screenshots docs-screenshots-check docs-terminal-screenshots"
 
 desktop-install:
 	@node desktop/scripts/install-locked.mjs
@@ -109,6 +109,12 @@ pre-push: system-python
 
 sbom: verified-uv
 	@$(UV_BIN) run --locked --group security python scripts/generate_sbom.py --python $(VENV_PYTHON) --output $(SBOM_OUTPUT) --project pyproject.toml
+
+repository-sbom: verified-uv
+	@$(UV_BIN) run --locked --group security python -m scripts.generate_repository_sbom
+
+repository-sbom-check: verified-uv
+	@$(UV_BIN) run --locked --group security python -m scripts.generate_repository_sbom --check
 
 package: verified-uv
 	@$(UV_BIN) run --locked --group build python scripts/build_release.py --output-dir $(DIST_DIR)
