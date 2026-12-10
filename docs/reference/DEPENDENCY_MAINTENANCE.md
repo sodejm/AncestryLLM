@@ -15,6 +15,28 @@ Python downloads. `uv` is not a project dependency and must not be installed
 through a dependency group, `pip`, an alternate index, or an unverified
 executable on `PATH`.
 
+## Repository CycloneDX SBOM
+
+`repository.cdx.json` inventories pinned package
+versions across the Python application and tooling (`uv.lock`), the standalone
+Semgrep runner (`scripts/run_pinned_semgrep.py.lock`), the Desktop app and its
+managed pnpm bootstrap (both documents in `desktop/pnpm-lock.yaml`), and the
+isolated npm bootstrap (`desktop/toolchain/pnpm/package-lock.json`). Each package
+has a package URL and lists the lockfiles that contain it. The metadata records
+SHA-256 digests of the lockfiles and associated dependency declarations.
+
+Run `make repository-sbom` after updating covered inputs, then commit the generated
+SBOM with the change. `make repository-sbom-check` checks the tracked file without
+rewriting it. The CycloneDX SBOM job runs on every pull request. The protected
+PR gate requires its success, so missing or stale inventories block merging.
+
+This inventory includes the pinned versions for all supported platforms,
+dependency groups, and optional extras. It lists packages without dependency
+edges or platform-specific installation graphs. It covers packages resolved
+from PyPI and the npm registry. OS packages, container image layers, downloaded
+binaries, and release artifacts are outside this inventory. Release workflows
+generate their own artifact-specific SBOMs.
+
 ## Environment contracts
 
 The dependency groups are:
@@ -24,7 +46,7 @@ The dependency groups are:
 | `lint` | Ruff, pre-commit, rendered-Markdown and GFM validation, and repository checks | `make lint`, `make markdown-check`, `make hooks`, and CI quality jobs |
 | `typecheck` | Strict mypy, third-party type information, and exact ty advisory evaluation | `make typecheck`, `make typecheck-ty`, and CI quality jobs |
 | `test` | Pytest and coverage | `make test`, Python test matrices, and release-project proof jobs |
-| `security` | Dependency audit, SBOM, and workflow audit tools | `make security`, `make sbom`, `make workflow-audit`, and matching workflow jobs |
+| `security` | Dependency audit, SBOM, and workflow audit tools | `make security`, `make sbom`, `make repository-sbom`, `make repository-sbom-check`, `make workflow-audit`, and matching workflow jobs |
 | `build` | Distribution construction, artifact validation, and isolated backend evaluation | `make package`, `make evaluate-uv-build`, and package/release build jobs |
 | `release-verifier` | Exact PyPI attestation verifier | Release artifact verification only |
 

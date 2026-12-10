@@ -100,6 +100,7 @@ release-verifier = [
 security = [
     { name = "cyclonedx-bom" },
     { name = "pip-audit" },
+    { name = "pyyaml" },
     { name = "zizmor" },
 ]
 test = [
@@ -107,6 +108,7 @@ test = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-mock" },
+    { name = "pyyaml" },
 ]
 typecheck = [
     { name = "mypy" },
@@ -164,6 +166,7 @@ release-verifier = [{ name = "pypi-attestations", specifier = "==0.0.32" }]
 security = [
     { name = "cyclonedx-bom", specifier = ">=7.2,<8" },
     { name = "pip-audit", specifier = ">=2.10,<3" },
+    { name = "pyyaml", specifier = ">=6.0.4,<7" },
     { name = "zizmor", specifier = "==1.29.0" },
 ]
 test = [
@@ -171,6 +174,7 @@ test = [
     { name = "pytest", specifier = ">=9,<10" },
     { name = "pytest-cov", specifier = ">=7,<8" },
     { name = "pytest-mock", specifier = ">=3.15,<4" },
+    { name = "pyyaml", specifier = ">=6.0.4,<7" },
 ]
 typecheck = [
     { name = "mypy", specifier = ">=1.19,<3" },

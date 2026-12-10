@@ -24,6 +24,7 @@ GOVERNED_JOB_TIMEOUTS = {
     ".github/workflows/ci.yml": {
         "changes": 5,
         "lockfile": 15,
+        "cyclonedx-sbom": 15,
         "test": 20,
         "mutation-recovery": 20,
         "quality": 20,
@@ -229,6 +230,7 @@ def test_ci_checks_lockfile_consistency_before_install_heavy_jobs() -> None:
     assert "name: lockfile consistency" in lockfile_job
     assert "uv lock --check" in lockfile_job
     for job in (
+        "cyclonedx-sbom",
         "test",
         "mutation-recovery",
         "quality",
@@ -241,6 +243,14 @@ def test_ci_checks_lockfile_consistency_before_install_heavy_jobs() -> None:
         assert "lockfile" in _job(workflow, job).split("runs-on:", maxsplit=1)[0]
 
 
+def test_cyclonedx_sbom_checks_all_pull_requests() -> None:
+    job = _job(CI_PATH.read_text(encoding="utf-8"), "cyclonedx-sbom")
+
+    assert "name: CycloneDX SBOM" in job
+    assert "\n    if:" not in job
+    assert "python -m scripts.generate_repository_sbom --check" in job
+
+
 def test_ci_uses_one_stable_aggregate_pull_request_gate() -> None:
     workflow = CI_PATH.read_text(encoding="utf-8")
     gate = _job(workflow, "pr-gate")
@@ -250,6 +260,7 @@ def test_ci_uses_one_stable_aggregate_pull_request_gate() -> None:
     for dependency in (
         "changes",
         "lockfile",
+        "cyclonedx-sbom",
         "test",
         "mutation-recovery",
         "quality",
@@ -262,6 +273,8 @@ def test_ci_uses_one_stable_aggregate_pull_request_gate() -> None:
         "workflow-audit",
     ):
         assert f"      - {dependency}\n" in gate
+    assert "CYCLONEDX_SBOM_RESULT: ${{ needs.cyclonedx-sbom.result }}" in gate
+    assert 'require_success cyclonedx-sbom "$CYCLONEDX_SBOM_RESULT"' in gate
     assert "CHANGES_RESULT: ${{ needs.changes.result }}" in gate
     assert "DOCS_SCREENSHOTS_RESULT: ${{ needs.docs-screenshots.result }}" in gate
     assert "MUTATION_RECOVERY_RESULT: ${{ needs.mutation-recovery.result }}" in gate
@@ -411,7 +424,7 @@ def test_ci_timeout_proof_is_manual_deterministic_and_fail_closed() -> None:
 
 def test_all_applicable_workflow_jobs_use_the_local_verified_uv_action() -> None:
     expected_counts = {
-        ".github/workflows/ci.yml": 8,
+        ".github/workflows/ci.yml": 9,
         ".github/workflows/release-readiness.yml": 3,
         ".github/workflows/release.yml": 3,
         ".github/workflows/desktop-sidecar.yml": 2,
@@ -429,6 +442,7 @@ def test_verified_uv_calling_jobs_grant_attestation_read_permission() -> None:
     expected_jobs = {
         ".github/workflows/ci.yml": (
             "lockfile",
+            "cyclonedx-sbom",
             "test",
             "mutation-recovery",
             "quality",
